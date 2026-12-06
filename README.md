@@ -1,289 +1,82 @@
 # Secret Vault
 
-A modern encrypted secret manager built with React, TypeScript, Firebase, and client-side AES encryption.
+A self-hosted, single-user password and secrets vault. Everything is encrypted
+**in your browser** before it is saved, so the database only ever stores
+ciphertext. You deploy your own copy, connected to your own Firebase project.
 
-Secret Vault allows users to securely store:
+- **Passwordless sign-in:** a one-time link is emailed to you.
+- **Encryption key to unlock:** it never leaves your browser and is never stored.
+- **Logins, secure notes, API keys, servers/SSH keys and bank cards.** Any record can also have custom fields, tags and favorites.
+- **Copy to clipboard** with automatic clearing, show/hide secrets, open URLs.
+- **Password generator** and a **password health** report (weak, reused or old passwords).
+- **Encrypted backups** (export/import), **change encryption key**, **auto-lock**.
+- **Minimal light/dark UI** that works on desktop and mobile.
+- **One small Docker image** (non-root nginx, strict security headers).
 
-* passwords
-* secret notes
-* server credentials
-* API keys
-* private information
+## How it works
 
-All sensitive data is encrypted in the browser before being stored in Firebase Firestore.
-
----
-
-# Features
-
-* Client-side AES-GCM encryption
-* Separate vault encryption key
-* Firebase Authentication
-* Per-user isolated storage
-* Rich note editor
-* Password and secure note support
-* Modern shadcn/ui interface
-* Responsive design
-* Docker support
-* TypeScript support
-* Firestore security rules
-
----
-
-# Security Model
-
-Secret Vault uses a two-layer protection model.
-
-## 1. Firebase Authentication
-
-Users authenticate using Firebase email/password authentication.
-
-## 2. Vault Encryption Key
-
-After login, users must provide a separate encryption/decryption key.
-
-This key:
-
-* never leaves the browser
-* is never stored in Firebase
-* is used to derive an AES-256 encryption key
-* encrypts all secrets before database storage
-
-Firestore only stores encrypted ciphertext.
-
----
-
-# Tech Stack
-
-* React
-* TypeScript
-* Vite
-* Firebase Authentication
-* Firebase Firestore
-* TipTap Editor
-* Tailwind CSS
-* shadcn/ui
-* Docker
-* Nginx
-
----
-
-# Screenshots
-
-Add screenshots here.
-
-```md
-![Login](./screenshots/login.png)
-![Dashboard](./screenshots/dashboard.png)
-![Editor](./screenshots/editor.png)
+```
+┌──────────── your browser ────────────┐            ┌──── Firebase (your project) ────┐
+│ email link ──► Firebase Auth          │            │ Auth: who you are               │
+│ encryption key ──► AES-256-GCM key    │──cipher──► │ Firestore: { iv, data } blobs   │
+│ (kept in memory only)                 │◄─cipher─── │ Rules: only your email          │
+└───────────────────────────────────────┘            └─────────────────────────────────┘
 ```
 
----
+Three independent layers protect your data:
 
-# Installation
+1. **Email sign-in:** only addresses on your allow-list can get a sign-in link.
+2. **Firestore security rules:** only your verified email can read or write the vault.
+3. **Your encryption key:** without it, the stored data is unreadable, even to someone with full database access.
 
-## Clone repository
+See [docs/security.md](docs/security.md) for the full design and its limits.
 
-```bash
-git clone https://github.com/your-username/secret-vault.git
+> **There is no password reset for the encryption key.** If you forget it,
+> your data cannot be recovered by anyone. Keep encrypted backups.
 
-cd secret-vault
-```
+## Quick start
 
-## Install dependencies
+**You need:** a Google account (for Firebase), a server with Docker, and a domain served over HTTPS.
 
-```bash
-npm install
-```
+1. **Set up Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md). This takes about 10 minutes on the free plan.
+2. **Create `.env`** with your Firebase values. See [docs/configuration.md](docs/configuration.md).
+   ```env
+   FIREBASE_API_KEY=...
+   FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+   FIREBASE_PROJECT_ID=your-project
+   FIREBASE_APP_ID=...
+   ALLOWED_EMAIL=you@yourdomain.com
+   ```
+3. **Run it:**
+   ```bash
+   curl -O https://raw.githubusercontent.com/shamal-iroshan/secret-vault/main/docker-compose.yml
+   docker compose up -d
+   ```
+4. **Put HTTPS in front** with Caddy, Traefik, nginx or a Cloudflare Tunnel. See [docs/deployment.md](docs/deployment.md).
+5. **First login:** open your domain, sign in with the emailed link, create your encryption key, then **export a backup**.
 
----
+To try it without a Firebase account first, follow [docs/development.md](docs/development.md). It runs entirely offline using the Firebase emulators.
 
-# Environment Variables
+## Documentation
 
-Create:
+| Guide | What's in it |
+|---|---|
+| [Firebase setup](docs/firebase-setup.md) | Creating the project, email-link auth, Firestore, security rules |
+| [Configuration](docs/configuration.md) | Environment variables, allow-list, in-app settings |
+| [Deployment](docs/deployment.md) | Docker Compose, Caddy, Traefik, nginx, Cloudflare Tunnel, updates |
+| [User guide](docs/user-guide.md) | Records, copying, generator, health, backups, changing your key |
+| [Security](docs/security.md) | Encryption design, threat model, hardening checklist |
+| [Development](docs/development.md) | Running locally, emulators, tests, project structure, CI |
+| [Troubleshooting](docs/troubleshooting.md) | Common errors and fixes |
 
-```txt
-.env
-```
+## Tech stack
 
-Example:
+React 19, TypeScript, Vite, Tailwind CSS and shadcn/ui, TipTap (notes), Firebase Auth and Cloud Firestore, the WebCrypto API, and nginx in Docker.
 
-```env
-VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
-VITE_FIREBASE_APP_ID=1:123456:web:abc123
-```
+## Contributing and security
 
----
+Issues and pull requests are welcome. Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
-# Firebase Setup
+## License
 
-## Enable Authentication
-
-Firebase Console → Authentication → Sign-in method
-
-Enable:
-
-* Email/Password
-
-## Create Firestore Database
-
-Enable Firestore Database.
-
-## Firestore Rules
-
-Use these rules:
-
-```js
-rules_version = '2';
-
-service cloud.firestore {
-  match /databases/{database}/documents {
-
-    match /users/{userId} {
-      allow read, write:
-        if request.auth != null
-        && request.auth.uid == userId;
-
-      match /vault/{itemId} {
-        allow read, write, delete:
-          if request.auth != null
-          && request.auth.uid == userId;
-      }
-    }
-  }
-}
-```
-
----
-
-# Run Development Server
-
-```bash
-npm run dev
-```
-
----
-
-# Docker Deployment
-
-## Build image
-
-```bash
-docker build -t secret-vault .
-```
-
-## Run container
-
-```bash
-docker run -d \
-  --name secret-vault \
-  -p 8080:80 \
-  --restart unless-stopped \
-  secret-vault
-```
-
-Open:
-
-```txt
-http://localhost:8080
-```
-
----
-
-# Docker Compose
-
-```yaml
-services:
-  secret-vault:
-    build: .
-    container_name: secret-vault
-    restart: unless-stopped
-    ports:
-      - "8080:80"
-```
-
-Run:
-
-```bash
-docker compose up -d --build
-```
-
----
-
-# Project Structure
-
-```txt
-src/
- ├─ components/
- ├─ pages/
- ├─ lib/
- ├─ types/
- ├─ App.tsx
-```
-
----
-
-# Supported Note Features
-
-The rich note editor supports:
-
-* headings
-* bold text
-* italic text
-* ordered lists
-* unordered lists
-* paragraphs
-
-Notes are stored as encrypted HTML.
-
----
-
-# Important Security Notes
-
-* Vault encryption keys are never stored in Firebase.
-* If the vault key is forgotten, encrypted data cannot be recovered.
-* Firebase configuration values are public by design.
-* Security depends on:
-
-  * Firebase Authentication
-  * Firestore Rules
-  * Client-side encryption
-  * Strong vault keys
-
----
-
-# Recommended Future Improvements
-
-* Two-factor authentication
-* Auto-lock vault
-* Password generator
-* Clipboard auto-clear
-* Offline support
-* Encrypted file attachments
-* Password health checker
-* Import/export backups
-* Categories and tags
-
----
-
-# License
-
-MIT License
-
----
-
-# Disclaimer
-
-This project is intended for educational and personal-use purposes.
-
-Before using in production:
-
-* review the code carefully
-* perform a security audit
-* verify Firebase security rules
-* understand the encryption model
-* use HTTPS only
+[MIT](LICENSE)

@@ -1,46 +1,51 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
+
+import { AuthLayout, Splash } from "@/components/AuthLayout";
+import { Button } from "@/components/ui/button";
+import { isLoginLink, logout } from "@/features/auth/emailLink";
+import { FinishSignIn } from "@/features/auth/FinishSignIn";
+import { SignInPage } from "@/features/auth/SignInPage";
+import { VaultGate } from "@/features/vault/VaultGate";
+import { isEmailAllowed, missingConfig } from "@/lib/config";
 import { auth } from "@/lib/firebase";
-import { LoginPage } from "@/pages/LoginPage";
-import { UnlockPage } from "@/pages/UnlockPage";
-import { DashboardPage } from "@/pages/DashboardPage";
 
+/**
+ * loading -> signed out -> (email link) -> signed in -> VaultGate
+ *   (create key | unlock) -> vault
+ */
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [vaultKey, setVaultKey] = useState<CryptoKey | null>(null);
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [finishingLogin, setFinishingLogin] = useState(() => isLoginLink());
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setVaultKey(null);
-      setAuthLoading(false);
-    });
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
 
-    return () => unsubscribe();
-  }, []);
-
-  if (authLoading) {
+  const missing = missingConfig();
+  if (missing.length > 0) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        Loading secure vault...
-      </main>
+      <AuthLayout
+        title="Not configured"
+        description={`Missing environment variables: ${missing.join(", ")}`}
+      >
+        {null}
+      </AuthLayout>
     );
   }
 
-  if (!user) {
-    return <LoginPage />;
+  if (finishingLogin) return <FinishSignIn onDone={() => setFinishingLogin(false)} />;
+  if (user === undefined) return <Splash />;
+  if (!user) return <SignInPage />;
+
+  if (!isEmailAllowed(user.email)) {
+    return (
+      <AuthLayout title="Access denied" description={`${user.email} can't use this vault.`}>
+        <Button className="w-full" variant="outline" onClick={() => void logout()}>
+          Sign out
+        </Button>
+      </AuthLayout>
+    );
   }
 
-  if (!vaultKey) {
-    return <UnlockPage user={user} onUnlocked={setVaultKey} />;
-  }
-
-  return (
-    <DashboardPage
-      user={user}
-      vaultKey={vaultKey}
-      onLocked={() => setVaultKey(null)}
-    />
-  );
+  // Keyed by uid so switching accounts always drops the in-memory key.
+  return <VaultGate key={user.uid} user={user} />;
 }

@@ -1,126 +1,97 @@
-import { useEditor, EditorContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { useEffect } from "react";
-
-import { Button } from "@/components/ui/button";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Bold,
+  Code,
+  Heading2,
+  Heading3,
+  Italic,
+  List,
+  ListOrdered,
+  type LucideIcon,
+  Quote,
+  Strikethrough,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 type Props = {
   value: string;
   onChange: (html: string) => void;
+  minHeight?: string;
 };
 
-export function RichNoteEditor({ value, onChange }: Props) {
+export function RichNoteEditor({ value, onChange, minHeight = "min-h-32" }: Props) {
   const editor = useEditor({
-    extensions: [StarterKit],
-    content: value || "<p></p>",
+    extensions: [StarterKit.configure({ link: false })],
+    content: value || "",
     editorProps: {
       attributes: {
-        class:
-          "min-h-64 rounded-md border bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:mb-3 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:mb-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mb-1 [&_strong]:font-bold [&_em]:italic",
+        class: cn("note-content px-3 py-2 text-sm outline-none", minHeight),
       },
     },
     onUpdate({ editor }) {
-      onChange(editor.getHTML());
+      onChange(editor.isEmpty ? "" : editor.getHTML());
     },
   });
 
+  // Keep in sync when the value is replaced from outside (e.g. form reset).
   useEffect(() => {
     if (!editor) return;
-
-    if (editor.getHTML() !== value) {
-      editor.commands.setContent(value || "<p></p>");
-    }
+    const current = editor.isEmpty ? "" : editor.getHTML();
+    if (current !== value) editor.commands.setContent(value || "", { emitUpdate: false });
   }, [value, editor]);
+
+  const active = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor?.isActive("bold") ?? false,
+      italic: editor?.isActive("italic") ?? false,
+      strike: editor?.isActive("strike") ?? false,
+      h2: editor?.isActive("heading", { level: 2 }) ?? false,
+      h3: editor?.isActive("heading", { level: 3 }) ?? false,
+      bulletList: editor?.isActive("bulletList") ?? false,
+      orderedList: editor?.isActive("orderedList") ?? false,
+      blockquote: editor?.isActive("blockquote") ?? false,
+      codeBlock: editor?.isActive("codeBlock") ?? false,
+    }),
+  });
 
   if (!editor) return null;
 
+  const tools: Array<{ icon: LucideIcon; label: string; on: boolean; run: () => void }> = [
+    { icon: Bold, label: "Bold", on: active?.bold ?? false, run: () => editor.chain().focus().toggleBold().run() },
+    { icon: Italic, label: "Italic", on: active?.italic ?? false, run: () => editor.chain().focus().toggleItalic().run() },
+    { icon: Strikethrough, label: "Strikethrough", on: active?.strike ?? false, run: () => editor.chain().focus().toggleStrike().run() },
+    { icon: Heading2, label: "Heading", on: active?.h2 ?? false, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { icon: Heading3, label: "Subheading", on: active?.h3 ?? false, run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { icon: List, label: "Bullet list", on: active?.bulletList ?? false, run: () => editor.chain().focus().toggleBulletList().run() },
+    { icon: ListOrdered, label: "Numbered list", on: active?.orderedList ?? false, run: () => editor.chain().focus().toggleOrderedList().run() },
+    { icon: Quote, label: "Quote", on: active?.blockquote ?? false, run: () => editor.chain().focus().toggleBlockquote().run() },
+    { icon: Code, label: "Code block", on: active?.codeBlock ?? false, run: () => editor.chain().focus().toggleCodeBlock().run() },
+  ];
+
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
-        <Select
-          value={
-            editor.isActive("heading", { level: 1 })
-              ? "h1"
-              : editor.isActive("heading", { level: 2 })
-                ? "h2"
-                : editor.isActive("heading", { level: 3 })
-                  ? "h3"
-                  : "paragraph"
-          }
-          onValueChange={(value) => {
-            if (value === "paragraph") {
-              editor.chain().focus().setParagraph().run();
-            }
-
-            if (value === "h1") {
-              editor.chain().focus().toggleHeading({ level: 1 }).run();
-            }
-
-            if (value === "h2") {
-              editor.chain().focus().toggleHeading({ level: 2 }).run();
-            }
-
-            if (value === "h3") {
-              editor.chain().focus().toggleHeading({ level: 3 }).run();
-            }
-          }}
-        >
-          <SelectTrigger className="h-9 w-36">
-            <SelectValue />
-          </SelectTrigger>
-
-          <SelectContent>
-            <SelectItem value="paragraph">Paragraph</SelectItem>
-            <SelectItem value="h1">Heading 1</SelectItem>
-            <SelectItem value="h2">Heading 2</SelectItem>
-            <SelectItem value="h3">Heading 3</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={editor.isActive("bold") ? "default" : "outline"}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        >
-          Bold
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={editor.isActive("italic") ? "default" : "outline"}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        >
-          Italic
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={editor.isActive("bulletList") ? "default" : "outline"}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-        >
-          Bullet List
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={editor.isActive("orderedList") ? "default" : "outline"}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        >
-          Ordered List
-        </Button>
+    <div className="rounded-lg border bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+      <div className="flex flex-wrap gap-0.5 border-b p-1">
+        {tools.map((tool) => (
+          <button
+            key={tool.label}
+            type="button"
+            title={tool.label}
+            aria-label={tool.label}
+            aria-pressed={tool.on}
+            onClick={tool.run}
+            className={cn(
+              "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+              tool.on && "bg-muted text-foreground",
+            )}
+          >
+            <tool.icon className="size-3.5" />
+          </button>
+        ))}
       </div>
-
       <EditorContent editor={editor} />
     </div>
   );

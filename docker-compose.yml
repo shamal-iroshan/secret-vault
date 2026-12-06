@@ -1,0 +1,15 @@
+# Production: copy .env.example to .env, fill it in, then
+#   docker compose up -d
+# Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx) in front of it.
+services:
+  vault:
+    image: ghcr.io/shamal-iroshan/secret-vault:latest
+    build: .
+    container_name: secret-vault
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080"   # only reachable via the reverse proxy
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

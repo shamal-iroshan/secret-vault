@@ -1,3 +1,11 @@
 node_modules
 dist
 .git
+.github
+.env
+.env.*
+*.local
+*.log
+tests
+docker-compose*.yml
+docker/emulators.Dockerfile

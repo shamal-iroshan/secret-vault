@@ -1,0 +1,39 @@
+# Local development with the Firebase Emulator Suite (no real Firebase project).
+#
+#   Emulators only (pair with `npm run dev:local`):
+#     docker compose -f docker-compose.dev.yml up --build
+#   Emulators + the production Docker image in emulator mode:
+#     docker compose -f docker-compose.dev.yml --profile app up --build
+#
+# Emulator UI: http://localhost:4000 — sign-in links appear under
+# Authentication and in the emulator logs.
+services:
+  emulators:
+    build:
+      context: .
+      dockerfile: docker/emulators.Dockerfile
+    ports:
+      - "4000:4000"   # Emulator UI
+      - "4400:4400"   # Hub
+      - "4500:4500"   # Logging
+      - "8180:8180"   # Firestore
+      - "9099:9099"   # Auth
+      - "9150:9150"   # Firestore websocket (UI)
+    volumes:
+      - ./firebase.json:/firebase/firebase.json:ro
+      - ./firestore.rules:/firebase/firestore.rules:ro
+      - ./.firebaserc:/firebase/.firebaserc:ro
+
+  vault:
+    profiles: ["app"]
+    build: .
+    depends_on: [emulators]
+    ports:
+      - "8080:8080"
+    environment:
+      USE_EMULATORS: "true"
+      EMULATOR_HOST: localhost   # as seen from your browser
+      FIREBASE_API_KEY: demo-key
+      FIREBASE_AUTH_DOMAIN: localhost
+      FIREBASE_PROJECT_ID: demo-secret-vault
+      ALLOWED_EMAIL: ${ALLOWED_EMAIL:-example@email.com}

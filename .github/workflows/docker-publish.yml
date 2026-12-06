@@ -1,4 +1,4 @@
-name: Build and Publish Docker Image
+name: Test and publish Docker image
 
 on:
   push:
@@ -6,19 +6,44 @@ on:
       - main
     tags:
       - "v*.*.*"
+  pull_request:
   workflow_dispatch:
 
 env:
   IMAGE_NAME: secret-vault
 
 jobs:
-  docker:
+  test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Firestore rules tests
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-secret-vault "npm run test:rules"
+      - run: npm run build
+
+  docker:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4

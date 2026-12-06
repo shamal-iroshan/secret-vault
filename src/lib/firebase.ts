@@ -1,32 +1,35 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import {
+  browserLocalPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 
-declare global {
-  interface Window {
-    __APP_CONFIG__: {
-      firebaseApiKey: string;
-      firebaseAuthDomain: string;
-      firebaseProjectId: string;
-      firebaseStorageBucket: string;
-      firebaseMessagingSenderId: string;
-      firebaseAppId: string;
-    };
-  }
-}
+import { config } from "@/lib/config";
 
-const config = window.__APP_CONFIG__;
+export const EMULATOR_PORTS = { auth: 9099, firestore: 8180 } as const;
 
-const firebaseConfig = {
-  apiKey: config.firebaseApiKey,
+const app = initializeApp({
+  apiKey: config.firebaseApiKey || "missing-api-key",
   authDomain: config.firebaseAuthDomain,
-  projectId: config.firebaseProjectId,
-  storageBucket: config.firebaseStorageBucket,
-  messagingSenderId: config.firebaseMessagingSenderId,
-  appId: config.firebaseAppId,
-};
+  projectId: config.firebaseProjectId || "missing-project-id",
+  appId: config.firebaseAppId || undefined,
+});
 
-const app = initializeApp(firebaseConfig);
-
-export const auth = getAuth(app);
+// initializeAuth without a popup/redirect resolver: email-link sign-in doesn't
+// need it, and it avoids loading Firebase's auth iframe (strict CSP).
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 export const db = getFirestore(app);
+
+if (config.useEmulators) {
+  connectAuthEmulator(
+    auth,
+    `http://${config.emulatorHost}:${EMULATOR_PORTS.auth}`,
+    { disableWarnings: true },
+  );
+  connectFirestoreEmulator(db, config.emulatorHost, EMULATOR_PORTS.firestore);
+}
