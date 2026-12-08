@@ -14,7 +14,7 @@ major_version = 17
 port = 54323
 
 # Local mail catcher: every email (including OTP codes) shows up here.
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
 

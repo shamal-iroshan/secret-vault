@@ -25,7 +25,7 @@ npm run dev                        # app at http://localhost:5173
 `supabase start` applies `supabase/migrations/` and then `supabase/seed.sql`, which allows `example@email.com`.
 
 1. Sign in with `example@email.com`. To use another address, set `VITE_ALLOWED_EMAIL` in `.env.local` and add the address to `public.allowed_emails` (in Studio's SQL editor, or in `seed.sql` followed by `npm run supabase:reset`).
-2. No real email is sent. Open the mail catcher (Inbucket) at http://localhost:54324 and copy the 6-digit code into the sign-in page.
+2. No real email is sent. Open the local mail catcher at http://localhost:54324 and copy the 6-digit code into the sign-in page.
 3. Create an encryption key and use the app normally.
 
 Local data survives `npm run supabase:stop`. `npm run supabase:reset` wipes it, reapplies the migrations and reruns the seed.
