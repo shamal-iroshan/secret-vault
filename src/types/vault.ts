@@ -17,7 +17,7 @@ export type CustomField = {
   secret: boolean;
 };
 
-/** Everything in here is encrypted before it reaches Firestore. */
+/** Everything in here is encrypted before it reaches the database. */
 export type VaultItemData = {
   type: ItemType;
   title: string;
@@ -38,14 +38,14 @@ export type VaultItem = VaultItemData & {
   unreadable?: boolean;
 };
 
-/** Firestore: vaults/{uid} */
+/** Table `vaults` (one row per user). */
 export type VaultMeta = {
   kdf: KdfParams;
   salt: string;
   keyCheck: EncryptedPayload;
 };
 
-/** Firestore: vaults/{uid}/items/{id} */
+/** Table `vault_items`. */
 export type StoredItem = {
   encrypted: EncryptedPayload;
   v: 1;

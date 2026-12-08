@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { logout } from "@/features/auth/emailLink";
+import { logout } from "@/features/auth/emailOtp";
 import { useVault } from "@/features/vault/vault-context";
 import { MIN_KEY_LENGTH, WrongKeyError } from "@/lib/crypto";
 import { updateSettings, useSettings } from "@/lib/settings";

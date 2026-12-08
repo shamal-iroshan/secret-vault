@@ -7,7 +7,7 @@ import { StrengthMeter } from "@/components/StrengthMeter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { logout } from "@/features/auth/emailLink";
+import { logout } from "@/features/auth/emailOtp";
 import { createVault } from "@/features/vault/vaultApi";
 import { MIN_KEY_LENGTH } from "@/lib/crypto";
 import type { VaultMeta } from "@/types/vault";
@@ -42,7 +42,7 @@ export function SetupKeyPage({ uid, email, onCreated }: Props) {
       onCreated(meta, key);
     } catch (err) {
       console.error(err);
-      setError("Could not create the vault. Check the Firestore rules allow your email.");
+      setError("Could not create the vault. Check that your email is in the database's allowed_emails table.");
       setBusy(false);
     }
   }

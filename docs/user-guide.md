@@ -4,9 +4,9 @@
 
 Opening the vault takes two steps:
 
-1. **Sign in:** enter your email and click the link Firebase sends you.
-   - The link works once and expires after a while.
-   - Open it in the same browser you requested it from. If you open it somewhere else, you'll be asked to confirm your email.
+1. **Sign in:** enter your email, then type the 6-digit code from the email you receive.
+   - The code works once and expires after a while (10 minutes by default). Only the newest code works.
+   - Didn't get it, or it expired? Click **Resend code**. Typed the wrong address? Click **Use a different email**.
    - Each device stays signed in until you sign out.
 2. **Unlock:** enter your encryption key.
    - The key is needed **every** time the vault unlocks: after a reload, after auto-lock, and on every device.
@@ -95,7 +95,7 @@ Locking removes the key and all decrypted data from memory. If a copied secret i
 
 - The file is **encrypted**. It contains only ciphertext plus the information needed to check the key.
 - It can only be opened with the encryption key that was active **when you exported it**.
-- Store it somewhere other than Firebase, such as a USB drive or a different cloud account.
+- Store it somewhere other than Supabase, such as a USB drive or a different cloud account.
 
 ### Import
 
@@ -117,4 +117,4 @@ Locking removes the key and all decrypted data from memory. If a copied secret i
 
 ## Signing out
 
-Go to **Settings → Account → Sign out**. Signing out also locks the vault. You'll need a new email link to sign in again.
+Go to **Settings → Account → Sign out**. Signing out also locks the vault. You'll need a new email code to sign in again.

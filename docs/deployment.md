@@ -11,7 +11,9 @@ ghcr.io/shamal-iroshan/secret-vault:latest
 - a domain name
 - **HTTPS**, because the browser's WebCrypto and clipboard APIs only work over HTTPS (or on `localhost`)
 
-Before you start, finish [Firebase setup](firebase-setup.md) and add your domain to Firebase's **Authorized domains**.
+Before you start, finish [Supabase setup](supabase-setup.md) and set your domain as the **Site URL** in Supabase Auth ([URL configuration](supabase-setup.md#5-url-configuration)).
+
+> **Moving from the Firebase version?** Before switching, open the old deployment and export an encrypted backup (**Settings → Backup → Export**). After the new deployment is running and you've created your key, import it (**Settings → Backup → Import**) with the passphrase the backup was made with.
 
 ---
 
@@ -142,7 +144,7 @@ Then add the hostname to the tunnel:
 
 Caching is safe. `index.html` and `env.js` are sent with `no-store`, and the files under `/assets` have unique hashed names.
 
-**Optional, recommended for a single user:** protect the hostname with **Cloudflare Access** (Zero Trust → Access → Applications → Self-hosted), using a policy that allows only your email. Bots never reach the app, and Firebase calls are unaffected.
+**Optional, recommended for a single user:** protect the hostname with **Cloudflare Access** (Zero Trust → Access → Applications → Self-hosted), using a policy that allows only your email. Bots never reach the app, and calls to Supabase are unaffected.
 
 ### Option D: nginx on the host
 
@@ -165,9 +167,9 @@ The container already sends the security headers, so don't add a second, conflic
 ## 5. First login
 
 1. Open `https://vault.example.com` and enter your email.
-2. Click the link in the email. Open it in the same browser if you can; otherwise you'll be asked to confirm your email.
+2. Type the 6-digit code from the email into the sign-in page. Use **Resend code** if it expired or didn't arrive.
 3. Create your **encryption key**. Use a long passphrase you won't forget. There's no reset.
-4. Go to **Settings → Backup → Export** and store the file somewhere other than Firebase.
+4. Go to **Settings → Backup → Export** and store the file somewhere other than Supabase.
 
 ## 6. Verify
 
@@ -186,7 +188,7 @@ docker compose up -d
 docker image prune -f
 ```
 
-Your data lives in Firestore, not in the container, so updates never touch it.
+Your data lives in your Supabase database, not in the container, so updates never touch it.
 
 To pin a version instead of `latest`, use a commit SHA or release tag, e.g. `ghcr.io/shamal-iroshan/secret-vault:v1.0.0`.
 

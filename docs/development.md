@@ -3,7 +3,7 @@
 ## Requirements
 
 - **Node.js 22+**
-- **Docker:** runs the Firebase emulators, so you don't need Java. If you'd rather run the emulators natively, install **Java 21** and use `npm run emulators`.
+- **Docker:** runs the local Supabase stack (Postgres, Auth, Realtime, Studio and a mail catcher) through the Supabase CLI. The npm scripts fetch the CLI with `npx`, so there's nothing else to install.
 
 ```bash
 git clone https://github.com/shamal-iroshan/secret-vault.git
@@ -11,49 +11,57 @@ cd secret-vault
 npm install
 ```
 
-## Run fully offline (Firebase emulators)
+## Run locally (Supabase CLI)
 
-No Firebase account is needed. Everything runs on your machine.
+No Supabase account is needed. Everything runs on your machine.
 
 ```bash
-npm run emulators:docker   # terminal 1: Auth + Firestore emulators
-npm run dev:local          # terminal 2: app at http://localhost:5173
+npm run supabase:start             # API http://127.0.0.1:54321, Studio http://localhost:54323
+npx supabase status                # prints the local anon key
+cp .env.local.example .env.local   # paste the anon key into VITE_SUPABASE_ANON_KEY
+npm run dev                        # app at http://localhost:5173
 ```
 
-1. Sign in with the email listed in `firestore.rules` (`example@email.com` by default). To use another address, run `VITE_ALLOWED_EMAIL=... npm run dev:local` and add the address to the rules.
-2. No real email is sent. Open the **Emulator UI** at http://localhost:4000, go to **Authentication**, and copy the sign-in link. The link is also printed in the emulator logs.
+`supabase start` applies `supabase/migrations/` and then `supabase/seed.sql`, which allows `example@email.com`.
+
+1. Sign in with `example@email.com`. To use another address, set `VITE_ALLOWED_EMAIL` in `.env.local` and add the address to `public.allowed_emails` (in Studio's SQL editor, or in `seed.sql` followed by `npm run supabase:reset`).
+2. No real email is sent. Open the mail catcher (Inbucket) at http://localhost:54324 and copy the 6-digit code into the sign-in page.
 3. Create an encryption key and use the app normally.
 
-Emulator data is lost when the container stops.
+Local data survives `npm run supabase:stop`. `npm run supabase:reset` wipes it, reapplies the migrations and reruns the seed.
 
 ### Test the production Docker image locally
 
 ```bash
-npm run docker:local       # emulators + production image at http://localhost:8080
+docker build -t secret-vault .
+docker run --rm -p 8080:8080 \
+  -e SUPABASE_URL=http://127.0.0.1:54321 \
+  -e SUPABASE_ANON_KEY=<local anon key> \
+  -e ALLOWED_EMAIL=example@email.com \
+  secret-vault                     # http://localhost:8080
 ```
 
-## Run against a real Firebase project
+## Run against a hosted Supabase project
 
 ```bash
-cp .env.local.example .env.local   # fill in VITE_* values
+cp .env.local.example .env.local   # fill in VITE_* values from Project Settings → API
 npm run dev                        # http://localhost:5173
 ```
 
-`localhost` is an authorized domain by default, so the real sign-in emails work.
+Sign-in uses typed codes, not links, so no redirect URL setup is needed for `localhost`.
 
 ## Scripts
 
 | Script | Description |
 |---|---|
 | `npm run dev` | Vite dev server using `.env.local` |
-| `npm run dev:local` | Vite dev server wired to the emulators |
-| `npm run emulators:docker` | Start the Firebase emulators in Docker |
-| `npm run emulators` | Start the emulators natively (needs Java 21) |
-| `npm run docker:local` | Emulators plus the production image |
+| `npm run supabase:start` | Start the local Supabase stack (needs Docker) |
+| `npm run supabase:stop` | Stop it (data is kept) |
+| `npm run supabase:reset` | Wipe local data, reapply migrations and `seed.sql` |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests (Vitest) |
-| `npm run test:rules` | Firestore rules tests (needs the emulators running) |
+| `npm run test:db` | Database RLS tests (pgTAP; needs the local stack running) |
 
 ## Tests
 
@@ -63,12 +71,13 @@ npm run dev                        # http://localhost:5173
   - strength estimation and the health report
   - backup export and import
   - the HTML sanitiser
-- **Rules tests** (`tests/firestore.rules.test.ts`) run against the Firestore emulator and check that:
-  - the owner can read and write
-  - strangers, unauthenticated users and unverified emails are denied
+- **Database tests** (`supabase/tests/*.test.sql`, pgTAP) run against the local Postgres and check that:
+  - the owner can read and write, and can't delete the vault row
+  - strangers and unconfirmed emails are denied
   - non-ciphertext payloads are rejected
+  - `rekey_vault` is atomic: a failed re-key leaves the vault untouched
 
-  These tests use their own project ID (`demo-rules-test`), so they never affect your dev emulator's data or rules.
+  Each test runs inside a transaction that is rolled back, so it never affects your local data.
 
 ## Project structure
 
@@ -78,7 +87,7 @@ src/
   main.tsx                   providers (theme, tooltips, toasts)
   lib/
     config.ts                runtime config (window.__APP_CONFIG__ → VITE_* fallback)
-    firebase.ts              Firebase init (+ emulator wiring)
+    supabase.ts              Supabase client
     crypto.ts                PBKDF2 / AES-GCM helpers, key check
     backup.ts                encrypted backup format
     generator.ts             password generator + strength estimate
@@ -88,14 +97,18 @@ src/
     sanitize.ts              note HTML allow-list sanitiser
   types/vault.ts             data model
   features/
-    auth/                    email-link sign-in
-    vault/                   key setup, unlock, VaultProvider (in-memory key + live items), Firestore API
+    auth/                    email OTP sign-in (emailOtp.ts, SignInPage.tsx)
+    vault/                   key setup, unlock, VaultProvider (in-memory key + live items), Supabase data API
     items/                   record-type schema, list, detail, form, copy/reveal
     generator/ health/ settings/ shell/
   components/                theme, inputs, note editor/viewer, shadcn/ui primitives
-docker/                      nginx template, startup config script, emulator image
-firestore.rules              security rules
-tests/                       rules tests
+docker/                      nginx template, startup config script
+supabase/
+  config.toml                local stack config (OTP length/expiry, email templates)
+  migrations/                schema, RLS policies, allowed_emails, rekey_vault
+  tests/                     pgTAP RLS tests
+  templates/otp.html         email template showing the {{ .Token }} code
+  seed.sql                   local allow-list
 ```
 
 ### Adding a record type
@@ -110,7 +123,7 @@ Record types are defined by a schema in `src/features/items/recordTypes.ts`. The
 
 `.github/workflows/docker-publish.yml` runs on every push and pull request:
 
-1. Lint, unit tests, rules tests (in the emulator, with Java 21) and the build.
+1. Lint, unit tests, database RLS tests (`supabase db start` + `supabase test db`) and the build.
 2. On pushes to `main` and `v*` tags only: build and push the image to `ghcr.io/<owner>/secret-vault`. Tags are `latest`, the commit SHA, and the git tag.
 
 ### Releasing

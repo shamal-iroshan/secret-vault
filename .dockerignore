@@ -8,4 +8,4 @@ dist
 *.log
 tests
 docker-compose*.yml
-docker/emulators.Dockerfile
+supabase

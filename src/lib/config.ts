@@ -7,13 +7,9 @@
  */
 
 type RuntimeConfig = Partial<{
-  firebaseApiKey: string;
-  firebaseAuthDomain: string;
-  firebaseProjectId: string;
-  firebaseAppId: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
   allowedEmail: string;
-  useEmulators: string;
-  emulatorHost: string;
 }>;
 
 declare global {
@@ -35,39 +31,35 @@ function pick(...values: Array<string | undefined>): string {
 }
 
 export const config = {
-  firebaseApiKey: pick(runtime.firebaseApiKey, env.VITE_FIREBASE_API_KEY),
-  firebaseAuthDomain: pick(
-    runtime.firebaseAuthDomain,
-    env.VITE_FIREBASE_AUTH_DOMAIN,
-  ),
-  firebaseProjectId: pick(
-    runtime.firebaseProjectId,
-    env.VITE_FIREBASE_PROJECT_ID,
-  ),
-  firebaseAppId: pick(runtime.firebaseAppId, env.VITE_FIREBASE_APP_ID),
+  supabaseUrl: pick(runtime.supabaseUrl, env.VITE_SUPABASE_URL),
+  supabaseAnonKey: pick(runtime.supabaseAnonKey, env.VITE_SUPABASE_ANON_KEY),
   /** Comma-separated list of emails allowed to use this vault. */
   allowedEmails: pick(runtime.allowedEmail, env.VITE_ALLOWED_EMAIL)
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean),
-  useEmulators:
-    pick(runtime.useEmulators, env.VITE_USE_EMULATORS).toLowerCase() ===
-    "true",
-  emulatorHost: pick(runtime.emulatorHost, env.VITE_EMULATOR_HOST) ||
-    "localhost",
 };
 
 export function isEmailAllowed(email: string | null | undefined): boolean {
   if (!email) return false;
-  // No allow-list configured: rely on Firestore rules alone.
+  // No allow-list configured: rely on the database's RLS policies alone.
   if (config.allowedEmails.length === 0) return true;
   return config.allowedEmails.includes(email.trim().toLowerCase());
 }
 
 export function missingConfig(): string[] {
   const missing: string[] = [];
-  if (!config.firebaseApiKey) missing.push("FIREBASE_API_KEY");
-  if (!config.firebaseAuthDomain) missing.push("FIREBASE_AUTH_DOMAIN");
-  if (!config.firebaseProjectId) missing.push("FIREBASE_PROJECT_ID");
+  if (!config.supabaseUrl) missing.push("SUPABASE_URL");
+  if (!config.supabaseAnonKey) missing.push("SUPABASE_ANON_KEY");
   return missing;
+}
+
+/** Local Supabase stack (`supabase start`): emails land in its mail catcher. */
+export function isLocalSupabase(): boolean {
+  try {
+    const { hostname } = new URL(config.supabaseUrl);
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
 }

@@ -24,5 +24,6 @@ dist-ssr
 *.sw?
 .env
 
-# Firebase
-.firebase/
+# Supabase CLI
+supabase/.branches
+supabase/.temp

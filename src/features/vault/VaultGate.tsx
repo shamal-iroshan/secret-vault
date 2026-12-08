@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { User } from "firebase/auth";
+import type { User } from "@supabase/supabase-js";
 
 import { AuthLayout, Splash } from "@/components/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { logout } from "@/features/auth/emailLink";
+import { logout } from "@/features/auth/emailOtp";
 import { AppShell } from "@/features/shell/AppShell";
 import { SetupKeyPage } from "@/features/vault/SetupKeyPage";
 import { UnlockPage } from "@/features/vault/UnlockPage";
-import { loadVaultMeta } from "@/features/vault/vaultApi";
+import { loadVaultMeta, VaultAccessDeniedError } from "@/features/vault/vaultApi";
 import { VaultProvider } from "@/features/vault/VaultProvider";
 import { useIdleLock } from "@/hooks/useIdleLock";
 import { flushClipboard } from "@/lib/clipboard";
@@ -27,23 +27,23 @@ export function VaultGate({ user }: { user: User }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadVaultMeta(user.uid)
+    loadVaultMeta(user.id)
       .then((meta) => !cancelled && setState({ status: "ready", meta }))
       .catch((err) => {
         console.error(err);
         if (cancelled) return;
-        const denied = (err as { code?: string })?.code === "permission-denied";
+        const denied = err instanceof VaultAccessDeniedError;
         setState({
           status: "error",
           message: denied
-            ? "This account is not allowed to access the vault (Firestore rules denied access)."
+            ? "This account is not allowed to access the vault (its email is not in the database's allowed_emails table)."
             : "Could not reach the database. Check your connection and try again.",
         });
       });
     return () => {
       cancelled = true;
     };
-  }, [user.uid]);
+  }, [user.id]);
 
   const lock = useCallback(() => {
     flushClipboard();
@@ -76,8 +76,8 @@ export function VaultGate({ user }: { user: User }) {
   if (!state.meta) {
     return (
       <SetupKeyPage
-        uid={user.uid}
-        email={user.email}
+        uid={user.id}
+        email={user.email ?? null}
         onCreated={(meta, key) => {
           setState({ status: "ready", meta });
           setVaultKey(key);
@@ -87,7 +87,7 @@ export function VaultGate({ user }: { user: User }) {
   }
 
   if (!vaultKey) {
-    return <UnlockPage email={user.email} meta={state.meta} onUnlocked={setVaultKey} />;
+    return <UnlockPage email={user.email ?? null} meta={state.meta} onUnlocked={setVaultKey} />;
   }
 
   return (

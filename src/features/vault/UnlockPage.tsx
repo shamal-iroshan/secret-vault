@@ -5,7 +5,7 @@ import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { logout } from "@/features/auth/emailLink";
+import { logout } from "@/features/auth/emailOtp";
 import { unlockKey, WrongKeyError } from "@/lib/crypto";
 import type { VaultMeta } from "@/types/vault";
 

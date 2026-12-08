@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { User } from "firebase/auth";
+import type { User } from "@supabase/supabase-js";
 
 import { VaultContext, type VaultContextValue } from "@/features/vault/vault-context";
 import {
@@ -70,7 +70,7 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
     paused.current = false;
 
     const unsubscribe = subscribeItems(
-      user.uid,
+      user.id,
       async (docs) => {
         if (paused.current) return;
         const current = ++sequence;
@@ -95,7 +95,7 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
       (err) => {
         if (cancelled) return;
         console.error(err);
-        setError("Could not load the vault. Check your connection and Firestore rules.");
+        setError("Could not load the vault. Check your connection and database policies.");
         setLoading(false);
       },
     );
@@ -104,7 +104,7 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
       cancelled = true;
       unsubscribe();
     };
-  }, [user.uid, vaultKey]);
+  }, [user.id, vaultKey]);
 
   const saveItem = useCallback(
     async (data: VaultItemData, id?: string) => {
@@ -122,18 +122,18 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
         updatedAt: now,
         passwordUpdatedAt: passwordChanged ? now : previous?.passwordUpdatedAt,
       };
-      return writeItem(user.uid, vaultKey, record, id);
+      return writeItem(user.id, vaultKey, record, id);
     },
-    [user.uid, vaultKey],
+    [user.id, vaultKey],
   );
 
-  const deleteItem = useCallback((id: string) => removeItem(user.uid, id), [user.uid]);
+  const deleteItem = useCallback((id: string) => removeItem(user.id, id), [user.id]);
 
   const toggleFavorite = useCallback(
     async (item: VaultItem) => {
-      await writeItem(user.uid, vaultKey, { ...itemData(item), favorite: !item.favorite }, item.id);
+      await writeItem(user.id, vaultKey, { ...itemData(item), favorite: !item.favorite }, item.id);
     },
-    [user.uid, vaultKey],
+    [user.id, vaultKey],
   );
 
   const readableData = useCallback(
@@ -163,10 +163,10 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
     async (file: File, passphrase: string) => {
       const backup = parseBackup(await file.text());
       const imported = await decryptBackup(backup, passphrase);
-      if (imported.length > 0) await addItems(user.uid, vaultKey, imported);
+      if (imported.length > 0) await addItems(user.id, vaultKey, imported);
       return imported.length;
     },
-    [user.uid, vaultKey],
+    [user.id, vaultKey],
   );
 
   const changeKey = useCallback(
@@ -174,14 +174,14 @@ export function VaultProvider({ user, meta, vaultKey, onRekeyed, onLock, childre
       await unlockKey(current, meta.salt, meta.kdf, meta.keyCheck);
       paused.current = true;
       try {
-        const result = await rekeyVault(user.uid, readableData(), next);
+        const result = await rekeyVault(user.id, readableData(), next);
         onRekeyed(result.meta, result.key);
       } catch (err) {
         paused.current = false;
         throw err;
       }
     },
-    [meta, user.uid, readableData, onRekeyed],
+    [meta, user.id, readableData, onRekeyed],
   );
 
   const value = useMemo<VaultContextValue>(

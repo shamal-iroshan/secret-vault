@@ -1,6 +1,6 @@
 /**
  * Client-side encryption. The passphrase and derived key never leave the
- * browser; Firestore only ever sees `{ iv, data }` ciphertext.
+ * browser; the database only ever sees `{ iv, data }` ciphertext.
  *
  *   key  = PBKDF2-SHA256(passphrase, salt, iterations) -> AES-256-GCM
  *   blob = AES-GCM(key, random 96-bit IV, JSON)

@@ -1,0 +1,49 @@
+# Supabase CLI config for local development (`npx supabase start`).
+# Only the settings this app cares about; everything else uses CLI defaults.
+project_id = "secret-vault"
+
+[api]
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+port = 54323
+
+# Local mail catcher: every email (including OTP codes) shows up here.
+[inbucket]
+enabled = true
+port = 54324
+
+[realtime]
+enabled = true
+
+[auth]
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:8080"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+# 6-digit code, valid for 10 minutes.
+otp_length = 6
+otp_expiry = 600
+max_frequency = "30s"
+
+# New users get the "confirmation" email, returning users the "magic_link" one.
+# Both must show {{ .Token }} so sign-in works with a typed code.
+[auth.email.template.confirmation]
+subject = "Your vault sign-in code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.magic_link]
+subject = "Your vault sign-in code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.rate_limit]
+email_sent = 10

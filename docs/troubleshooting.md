@@ -11,21 +11,21 @@ docker exec secret-vault cat /tmp/vault/env.js
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| **"Not configured: Missing environment variables …"** | `FIREBASE_*` values are missing | Fill in `.env`, then run `docker compose up -d` |
-| **"This domain is not in Firebase Authentication's authorized domains."** | Your domain isn't authorized | Firebase → Authentication → Settings → Authorized domains → add it |
-| **"Email-link sign-in is not enabled …"** | The provider is off | Authentication → Sign-in method → Email/Password → turn on **Email link** |
-| **"Check your inbox", but no email arrives** | The address isn't in `ALLOWED_EMAIL` (the app doesn't reveal this), or the email went to spam | Check `ALLOWED_EMAIL` and the spam folder. The sender is `noreply@<project>.firebaseapp.com`. |
-| **"That link didn't work"** | The link expired or was already used | Request a new link and use the newest email |
-| **Asked to "Confirm your email"** | The link was opened in a different browser or device | Enter the same email. This is expected. |
-| **"Too many attempts"** | Firebase rate limit | Wait a few minutes |
+| **"Not configured: Missing environment variables …"** | `SUPABASE_URL` or `SUPABASE_ANON_KEY` is missing | Fill in `.env`, then run `docker compose up -d` |
+| **"Email sign-in is not enabled …"** | The Email provider is off, or sign-ups are disabled before your account exists | Supabase → Authentication → Sign In / Providers → turn on **Email**. If you disabled sign-ups, create your user first (Authentication → Users → Add user). |
+| **"Check your inbox", but no email arrives** | The address isn't in `ALLOWED_EMAIL` (the app doesn't reveal this), the email went to spam, or Supabase's built-in mailer hit its hourly limit | Check `ALLOWED_EMAIL` and the spam folder. The default sender is Supabase's shared mailer, which is heavily rate-limited; set up custom SMTP (Authentication → Emails → SMTP Settings). |
+| **The email contains a link, not a code** | The email template doesn't include `{{ .Token }}` | Edit both the **Magic Link** and **Confirm signup** templates. See [supabase-setup.md](supabase-setup.md#4-email-templates-otp-code). |
+| **"That code is wrong or has expired"** | Typo, an older code, or it expired | Click **Resend code** and use the newest email. Only the latest code works. |
+| **"Too many attempts"** | Supabase Auth rate limit (emails or verify attempts) | Wait a few minutes. Limits are under Authentication → Rate Limits. |
 
 ## After signing in
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| **"Access denied … (Firestore rules denied access)"** | Your email isn't in the **deployed** `firestore.rules`, or the rules were never published | Edit `allowedEmails()` (lowercase) and redeploy. See [firebase-setup.md](firebase-setup.md#6-deploy-the-security-rules). |
+| **"… not allowed to access the vault (its email is not in the database's allowed_emails table)"** | Your email isn't in `public.allowed_emails`, or the migration was never run | Insert your email in **lowercase** in the SQL editor. See [supabase-setup.md](supabase-setup.md#6-allow-your-email). |
 | **"Access denied: … can't use this vault"** | The signed-in email isn't in `ALLOWED_EMAIL` | Fix `ALLOWED_EMAIL` and recreate the container |
-| **"Could not reach the database"** | Firestore isn't created, or there's a network issue | Create the Firestore database. Also check the browser console for CSP or network errors. |
+| **"Could not reach the database"** | The migration wasn't applied, the project is paused, or there's a network issue | Run the migration SQL. Free-tier projects pause after a period of inactivity; restore it from the Supabase dashboard. Also check the browser console for CSP or network errors. |
+| **Changes don't show up in another open tab or device** | `vault_items` isn't in the `supabase_realtime` publication, or Realtime is blocked | Run `alter publication supabase_realtime add table public.vault_items;` and check the console for blocked `wss://` connections. Reloading always shows the latest data. |
 | **"Wrong encryption key."** | Wrong passphrase. Keys are case-sensitive. | There's no reset. If you changed the key recently, try the new one. |
 | **An item shows as "Unreadable item"** | The record couldn't be decrypted (corruption, or written with a different key) | Restore it from a backup, then delete the unreadable item |
 
@@ -45,6 +45,7 @@ docker exec secret-vault cat /tmp/vault/env.js
 | Symptom | Fix |
 |---|---|
 | `npm run dev` shows "Not configured" | Create `.env.local` with `VITE_*` variables. Vite doesn't read the Docker `.env`. |
-| Emulator login says "Access denied" | Sign in with the email in `firestore.rules`, or set `VITE_ALLOWED_EMAIL` and update the rules |
-| Can't find the emulator sign-in link | Open http://localhost:4000 → Authentication, or check `docker compose -f docker-compose.dev.yml logs emulators` |
-| Port 8080 or 5173 is already in use | Stop the other process, or change the port mapping in the compose file |
+| Local login says "Access denied" | Sign in with `example@email.com` (from `supabase/seed.sql`), or set `VITE_ALLOWED_EMAIL` and add the address to `allowed_emails` |
+| Can't find the local sign-in code | Open the mail catcher at http://localhost:54324 |
+| `supabase start` fails | Make sure Docker is running. Run `npx supabase stop` and try again. |
+| Port 8080, 5173 or 54321–54324 is already in use | Stop the other process, or change the ports in `supabase/config.toml` or the compose file |

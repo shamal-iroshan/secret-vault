@@ -25,16 +25,17 @@ jobs:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: supabase/setup-cli@v1
         with:
-          distribution: temurin
-          java-version: 21
+          version: latest
 
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - name: Firestore rules tests
-        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-secret-vault "npm run test:rules"
+      - name: Database RLS tests
+        run: |
+          supabase db start
+          supabase test db
       - run: npm run build
 
   docker:

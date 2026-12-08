@@ -1,24 +1,30 @@
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import type { User } from "@supabase/supabase-js";
 
 import { AuthLayout, Splash } from "@/components/AuthLayout";
 import { Button } from "@/components/ui/button";
-import { isLoginLink, logout } from "@/features/auth/emailLink";
-import { FinishSignIn } from "@/features/auth/FinishSignIn";
+import { logout } from "@/features/auth/emailOtp";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { VaultGate } from "@/features/vault/VaultGate";
 import { isEmailAllowed, missingConfig } from "@/lib/config";
-import { auth } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 
 /**
- * loading -> signed out -> (email link) -> signed in -> VaultGate
+ * loading -> signed out -> (email + OTP code) -> signed in -> VaultGate
  *   (create key | unlock) -> vault
  */
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [finishingLogin, setFinishingLogin] = useState(() => isLoginLink());
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    // Fires INITIAL_SESSION on subscribe, then on every sign-in/out/refresh.
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user ?? null;
+      // Token refreshes hand us a new User object; keep the old one if it's the same account.
+      setUser((prev) => (prev && next && prev.id === next.id ? prev : next));
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const missing = missingConfig();
   if (missing.length > 0) {
@@ -32,7 +38,6 @@ export default function App() {
     );
   }
 
-  if (finishingLogin) return <FinishSignIn onDone={() => setFinishingLogin(false)} />;
   if (user === undefined) return <Splash />;
   if (!user) return <SignInPage />;
 
@@ -46,6 +51,6 @@ export default function App() {
     );
   }
 
-  // Keyed by uid so switching accounts always drops the in-memory key.
-  return <VaultGate key={user.uid} user={user} />;
+  // Keyed by user id so switching accounts always drops the in-memory key.
+  return <VaultGate key={user.id} user={user} />;
 }

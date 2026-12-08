@@ -34,7 +34,7 @@ server {
     try_files $uri =404;
   }
 
-  # SPA: everything else falls back to index.html (incl. /auth/finish).
+  # SPA: everything else falls back to index.html.
   location / {
     include /etc/nginx/conf.d/security-headers.inc;
     add_header Cache-Control "no-store" always;
