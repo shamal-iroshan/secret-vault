@@ -1,7 +1,7 @@
 -- Row-level security tests. Run with `npm run test:db` (needs `supabase start`).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 
 -- Fixtures ------------------------------------------------------------------
 insert into auth.users (id, email, email_confirmed_at, aud, role) values
@@ -66,6 +66,10 @@ select throws_ok(
 -- Allowed email that isn't confirmed ----------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-00000000000c');
 select is(public.is_vault_user(), false, 'unconfirmed email is not a vault user');
+
+-- Anonymous keep-alive ping --------------------------------------------------
+select set_config('role', 'anon', true);
+select lives_ok($$ select public.keep_alive() $$, 'anon can call keep_alive');
 
 select * from finish();
 rollback;

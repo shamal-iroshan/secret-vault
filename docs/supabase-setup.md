@@ -101,7 +101,12 @@ These steps aren't required, but they're worth doing.
   2. Then go to **Authentication → Sign In / Providers** and turn off **Allow new users to sign up**. Existing users can still sign in with a code.
 - **Use your own SMTP server.** Supabase's built-in mailer is heavily rate-limited and meant for testing. Under **Authentication → Emails → SMTP Settings**, add a provider (Resend, Postmark, SES, …). Sign-in codes then also come from your own domain.
 - **Tighten rate limits** under **Authentication → Rate Limits** (emails sent and OTP verifications per hour).
-- **Free plan pausing:** free projects pause after a week without activity. Sign in at least weekly, or upgrade, so the vault stays reachable. Your data is kept while paused.
+- **Free plan pausing:** free projects pause after a week without activity (your data is kept). The repo includes a keep-alive job that pings the database every 2 days:
+  1. Apply the `keep_alive` migration (`npx supabase db push`, or paste [`supabase/migrations/20261209000000_keep_alive.sql`](../supabase/migrations/20261209000000_keep_alive.sql) into the SQL Editor).
+  2. In GitHub, go to **Settings → Secrets and variables → Actions** and add the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets.
+  3. Open **Actions → Supabase keep-alive → Run workflow** once to check that it works.
+
+  GitHub disables scheduled workflows after 60 days without commits in public repos. If that happens, re-enable it from the Actions tab. You can also run [`scripts/keep-alive.sh`](../scripts/keep-alive.sh) from any machine's cron instead.
 
 ## Checklist
 

@@ -1,0 +1,22 @@
+name: Supabase keep-alive
+
+# Free Supabase projects pause after ~1 week of inactivity. Ping every 2 days.
+on:
+  schedule:
+    - cron: "17 6 */2 * *" # 06:17 UTC on every 2nd day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: scripts/keep-alive.sh
