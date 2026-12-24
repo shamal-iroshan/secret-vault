@@ -18,9 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { GeneratorPopover } from "@/features/generator/GeneratorPanel";
+import { AttachmentEditor } from "@/features/items/Attachments";
 import { type FieldDef, RECORD_TYPES } from "@/features/items/recordTypes";
 import { TagInput } from "@/features/items/TagInput";
 import { useVault } from "@/features/vault/vault-context";
+import { FileTooLargeError } from "@/features/vault/vaultFiles";
 import { cn } from "@/lib/utils";
 import {
   type CustomField,
@@ -59,6 +61,8 @@ function toDraft(item: VaultItem | null | undefined, type: ItemType): VaultItemD
 function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Props) {
   const { items, saveItem } = useVault();
   const [draft, setDraft] = useState<VaultItemData>(() => toDraft(item, initialType));
+  /** Picked files, encrypted and uploaded only when the item is saved. */
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const def = RECORD_TYPES[draft.type];
@@ -90,20 +94,47 @@ function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Pr
       Object.entries(draft.fields).filter(([key, value]) => allowed.has(key) && value !== ""),
     );
     const customFields = draft.customFields.filter((f) => f.label.trim() || f.value);
+    if (draft.type === "file" && draft.attachments.length + pendingFiles.length === 0) {
+      setError("Add at least one file.");
+      return;
+    }
 
     setSaving(true);
     setError("");
     try {
-      const id = await saveItem({ ...draft, fields, customFields }, item?.id);
+      const id = await saveItem({ ...draft, fields, customFields }, item?.id, pendingFiles);
       toast.success(isEdit ? "Saved" : `${def.label} added`);
       onSaved?.(id);
       onOpenChange(false);
     } catch (err) {
       console.error(err);
-      setError("Could not save. Check your connection and try again.");
+      setError(
+        err instanceof FileTooLargeError
+          ? err.message
+          : pendingFiles.length > 0
+            ? "Could not save. Check your connection, and that file storage is set up (see the Supabase setup guide)."
+            : "Could not save. Check your connection and try again.",
+      );
       setSaving(false);
     }
   }
+
+  const attachmentsSection = (
+    <div className="space-y-2">
+      <Label>{draft.type === "file" ? "Files" : "Attachments"}</Label>
+      <AttachmentEditor
+        attachments={draft.attachments}
+        pending={pendingFiles}
+        onAdd={(files) => setPendingFiles((current) => [...current, ...files])}
+        onRemovePending={(index) =>
+          setPendingFiles((current) => current.filter((_, i) => i !== index))
+        }
+        onRemoveAttachment={(id) =>
+          setDraft((d) => ({ ...d, attachments: d.attachments.filter((file) => file.id !== id) }))
+        }
+      />
+    </div>
+  );
 
   return (
     <form
@@ -125,7 +156,7 @@ function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Pr
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {!isEdit && (
-          <div className="grid grid-cols-5 gap-1 rounded-lg border p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-lg border p-1 sm:grid-cols-6">
             {ITEM_TYPES.map((type) => {
               const t = RECORD_TYPES[type];
               return (
@@ -169,6 +200,8 @@ function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Pr
           </Button>
         </div>
 
+        {draft.type === "file" && attachmentsSection}
+
         {def.fields.map((field) => (
           <FieldInput
             key={field.key}
@@ -186,6 +219,8 @@ function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Pr
             minHeight={draft.type === "note" ? "min-h-48" : "min-h-20"}
           />
         </div>
+
+        {draft.type !== "file" && attachmentsSection}
 
         <div className="space-y-2">
           <Label>Custom fields</Label>
@@ -273,7 +308,7 @@ function ItemFormBody({ item, initialType = "login", onOpenChange, onSaved }: Pr
           Cancel
         </Button>
         <Button type="submit" disabled={saving}>
-          {saving ? "Encrypting…" : "Save"}
+          {saving ? (pendingFiles.length > 0 ? "Uploading…" : "Encrypting…") : "Save"}
         </Button>
       </DialogFooter>
     </form>

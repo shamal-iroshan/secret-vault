@@ -21,6 +21,11 @@ port = 54324
 [realtime]
 enabled = true
 
+# Encrypted file attachments (bucket and policies come from the migrations).
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
 [auth]
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:8080"]

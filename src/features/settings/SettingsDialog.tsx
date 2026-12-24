@@ -24,9 +24,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { logout } from "@/features/auth/emailOtp";
-import { useVault } from "@/features/vault/vault-context";
+import { type BackupKind, useVault } from "@/features/vault/vault-context";
 import { MIN_KEY_LENGTH, WrongKeyError } from "@/lib/crypto";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { formatBytes } from "@/lib/utils";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -139,6 +140,7 @@ function SettingsBody() {
       </Section>
 
       <BackupSection />
+      <FilesSection />
       <ChangeKeySection />
 
       <Section title="Account">
@@ -152,22 +154,47 @@ function SettingsBody() {
   );
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function progressText(label: string, progress: { done: number; total: number } | null) {
+  return progress && progress.total > 0 ? `${label} ${progress.done}/${progress.total}…` : `${label}…`;
+}
+
 function BackupSection() {
   const { exportBackup, importBackup } = useVault();
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState("");
+  const [exporting, setExporting] = useState<BackupKind | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState("");
 
-  async function onExport() {
+  const onProgress = (done: number, total: number) => setProgress({ done, total });
+
+  async function onExport(kind: BackupKind) {
+    setExporting(kind);
+    setProgress(null);
     try {
-      await exportBackup();
-      toast.success("Backup downloaded", {
-        description: "Restore it with the encryption key you use today.",
-      });
-    } catch {
-      toast.error("Export failed");
+      const result = await exportBackup(kind, onProgress);
+      if (result.missingFiles > 0) {
+        toast.warning("Backup downloaded, but some files are missing", {
+          description: `${plural(result.missingFiles, "attached file")} couldn't be found in storage and aren't in the backup.`,
+        });
+      } else {
+        toast.success("Backup downloaded", {
+          description:
+            kind === "full"
+              ? `${plural(result.items, "item")} and ${plural(result.files, "file")}. Restore it with the encryption key you use today.`
+              : "Items only, no files. Restore it with the encryption key you use today.",
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Export failed", { description: "Check your connection and try again." });
+    } finally {
+      setExporting(null);
+      setProgress(null);
     }
   }
 
@@ -175,10 +202,20 @@ function BackupSection() {
     event.preventDefault();
     if (!file) return;
     setBusy(true);
+    setProgress(null);
     setError("");
     try {
-      const count = await importBackup(file, passphrase);
-      toast.success(`Imported ${count} item${count === 1 ? "" : "s"}`);
+      const result = await importBackup(file, passphrase, onProgress);
+      const summary = [plural(result.items, "item"), result.files > 0 && plural(result.files, "file")]
+        .filter(Boolean)
+        .join(" and ");
+      if (result.missingFiles > 0) {
+        toast.warning(`Imported ${summary}`, {
+          description: `${plural(result.missingFiles, "attached file")} weren't in this backup. They open only if they are still in storage; a full (.zip) backup includes them.`,
+        });
+      } else {
+        toast.success(`Imported ${summary}`);
+      }
       setFile(null);
       setPassphrase("");
     } catch (err) {
@@ -191,24 +228,40 @@ function BackupSection() {
       );
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
   return (
     <Section title="Backup">
-      <Row label="Export" hint="Encrypted JSON file, readable only with your key">
-        <Button variant="outline" size="sm" onClick={() => void onExport()}>
-          <Download /> Export
+      <Row label="Full backup" hint="Items and files in one encrypted .zip">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exporting !== null}
+          onClick={() => void onExport("full")}
+        >
+          <Download /> {exporting === "full" ? progressText("Files", progress) : "Export"}
         </Button>
       </Row>
-      <Row label="Import" hint="Adds items from a backup file (no duplicates are removed)">
+      <Row label="Items only" hint="Small encrypted .json, without files">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exporting !== null}
+          onClick={() => void onExport("items")}
+        >
+          <Download /> {exporting === "items" ? "Exporting…" : "Export"}
+        </Button>
+      </Row>
+      <Row label="Import" hint="Adds items (and files) from a .zip or .json backup">
         <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
           <Upload /> Choose file
         </Button>
         <input
           ref={fileInput}
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,application/zip,.zip"
           className="hidden"
           onChange={(event) => {
             setFile(event.target.files?.[0] ?? null);
@@ -230,15 +283,52 @@ function BackupSection() {
           />
           <FormError>{error}</FormError>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setFile(null)}>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={busy || !passphrase}>
-              {busy ? "Importing…" : "Import"}
+              {busy ? progressText(progress ? "Restoring files" : "Importing", progress) : "Import"}
             </Button>
           </div>
         </form>
       )}
+    </Section>
+  );
+}
+
+function FilesSection() {
+  const { items, cleanUpFiles } = useVault();
+  const [busy, setBusy] = useState(false);
+  const files = items.flatMap((item) => item.attachments);
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+
+  async function onCleanUp() {
+    setBusy(true);
+    try {
+      const removed = await cleanUpFiles();
+      toast.success(removed > 0 ? `Removed ${plural(removed, "unused file")}` : "No unused files");
+    } catch (err) {
+      console.error(err);
+      toast.error("Clean-up failed", {
+        description: err instanceof Error && !("statusCode" in err) ? err.message : undefined,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Files">
+      <Row label="Stored files" hint="Encrypted in your browser before upload">
+        <span className="text-sm tabular-nums text-muted-foreground">
+          {plural(files.length, "file")} · {formatBytes(bytes)}
+        </span>
+      </Row>
+      <Row label="Clean up" hint="Delete stored files that no item uses any more">
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => void onCleanUp()}>
+          {busy ? "Cleaning…" : "Clean up"}
+        </Button>
+      </Row>
     </Section>
   );
 }
@@ -278,7 +368,7 @@ function ChangeKeySection() {
 
   return (
     <Section title="Encryption key">
-      <Row label="Change key" hint="Re-encrypts every item with a new key">
+      <Row label="Change key" hint="Re-encrypts every item with a new key (files keep their own keys)">
         <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
           {expanded ? "Cancel" : "Change"}
         </Button>

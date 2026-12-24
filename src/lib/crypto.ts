@@ -146,3 +146,77 @@ export async function unlockKey(
   }
   throw new WrongKeyError();
 }
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+// Every file gets its own random AES-256-GCM key. That key lives inside the
+// (vault-key-encrypted) item, so changing the vault key never touches files.
+//
+//   blob = [version 0x01][12-byte IV][AES-GCM(fileKey, IV, bytes, aad = file id)]
+//
+// The file id is bound as additional data, so a blob can't be swapped for
+// another attachment's blob without decryption failing.
+
+const FILE_FORMAT_V1 = 1;
+const FILE_HEADER_BYTES = 1 + 12;
+
+export class FileDecryptError extends Error {
+  constructor() {
+    super("The file could not be decrypted. It may be corrupted.");
+    this.name = "FileDecryptError";
+  }
+}
+
+export async function encryptFile(
+  bytes: ArrayBuffer,
+  fileId: string,
+): Promise<{ key: string; blob: Uint8Array<ArrayBuffer> }> {
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
+    "encrypt",
+    "decrypt",
+  ]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: encoder.encode(fileId) },
+    key,
+    bytes,
+  );
+  const blob = new Uint8Array(FILE_HEADER_BYTES + ciphertext.byteLength);
+  blob[0] = FILE_FORMAT_V1;
+  blob.set(iv, 1);
+  blob.set(new Uint8Array(ciphertext), FILE_HEADER_BYTES);
+  const rawKey = await crypto.subtle.exportKey("raw", key);
+  return { key: bytesToBase64(rawKey), blob };
+}
+
+export async function decryptFile(
+  keyBase64: string,
+  blob: ArrayBuffer,
+  fileId: string,
+): Promise<ArrayBuffer> {
+  const bytes = new Uint8Array(blob);
+  if (bytes.length < FILE_HEADER_BYTES || bytes[0] !== FILE_FORMAT_V1) {
+    throw new FileDecryptError();
+  }
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      base64ToArrayBuffer(keyBase64),
+      "AES-GCM",
+      false,
+      ["decrypt"],
+    );
+    return await crypto.subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv: bytes.slice(1, FILE_HEADER_BYTES),
+        additionalData: encoder.encode(fileId),
+      },
+      key,
+      bytes.slice(FILE_HEADER_BYTES),
+    );
+  } catch {
+    throw new FileDecryptError();
+  }
+}

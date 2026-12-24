@@ -26,6 +26,20 @@ blob = AES-256-GCM(key, iv[12 random bytes], JSON(record))
 - **Stored parameters:** the KDF parameters (`name`, `hash`, `iterations`) and the salt are stored in your row of the `vaults` table, so the iteration count can be raised in future versions.
 - **Change key:** re-encrypts every record with a key derived from a new salt, and replaces the key check in one database transaction (the `rekey_vault` Postgres function). RLS still applies inside it.
 
+### Files
+
+```
+fileKey = 256 random bits (one per file)
+object  = 0x01 ‖ iv[12 random bytes] ‖ AES-256-GCM(fileKey, iv, file bytes, aad = attachment id)
+```
+
+- Each file is encrypted in the browser with its **own random key**. That key, the file's name, type and size are stored only **inside the record's encrypted blob**, so the vault key protects them.
+- The encrypted file goes to a **private** Supabase Storage bucket, `vault-files`, at `<user id>/<random UUID>`, always as `application/octet-stream`. The server never sees the file name or type.
+- The attachment id is authenticated as additional data, so swapping one stored file for another makes decryption fail.
+- Changing the vault key re-encrypts the records, which carry the file keys, so files don't need to be re-encrypted.
+- Storage RLS lets only the vault owner (same checks as the tables) read, upload or delete objects, and only in their own folder. Objects can't be modified, only replaced by new ones.
+- Full backups (`.zip`) contain the encrypted objects exactly as stored, next to the encrypted `backup.json`.
+
 ### What's stored in the database
 
 ```
@@ -39,6 +53,7 @@ Check constraints reject any payload that isn't exactly `{ iv, data }`, and clie
 - how many records you have
 - their approximate sizes
 - when they were created or changed
+- how many files you store, their approximate sizes and upload times (but not which record each belongs to)
 
 **Not visible to them:** anything else.
 
@@ -61,7 +76,8 @@ Check constraints reject any payload that isn't exactly `{ iv, data }`, and clie
 
 - **Content-Security-Policy:**
   - scripts only from the same origin
-  - network connections only to your `SUPABASE_URL` (HTTPS for Auth/REST, WSS for Realtime)
+  - network connections only to your `SUPABASE_URL` (HTTPS for Auth/REST/Storage, WSS for Realtime)
+  - images only from the app itself, `data:` URLs, and `blob:` URLs (used to preview decrypted images in memory)
   - no frames, objects or base-URI changes
 - **Other headers:** `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, HSTS, and `X-Robots-Tag: noindex`.
 - **No auth redirects:** sign-in uses typed one-time codes, so no tokens ever appear in URLs and no auth iframe or popup is used.

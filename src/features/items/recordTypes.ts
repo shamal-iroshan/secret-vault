@@ -1,5 +1,6 @@
 import {
   CreditCard,
+  FileLock2,
   KeyRound,
   type LucideIcon,
   Server,
@@ -7,6 +8,7 @@ import {
   Webhook,
 } from "lucide-react";
 
+import { formatBytes } from "@/lib/utils";
 import type { ItemType, VaultItemData } from "@/types/vault";
 
 export type FieldKind = "text" | "secret" | "url" | "multilineSecret";
@@ -101,6 +103,20 @@ export const RECORD_TYPES: Record<ItemType, RecordTypeDef> = {
       return digits.length >= 4 ? `•••• ${digits.slice(-4)}` : item.fields.cardholder ?? "";
     },
   },
+  file: {
+    type: "file",
+    label: "File",
+    plural: "Files",
+    icon: FileLock2,
+    fields: [],
+    subtitle: (item) => {
+      const files = item.attachments;
+      if (files.length === 0) return "No files";
+      if (files.length === 1) return `${files[0].name} · ${formatBytes(files[0].size)}`;
+      const total = files.reduce((sum, file) => sum + file.size, 0);
+      return `${files.length} files · ${formatBytes(total)}`;
+    },
+  },
 };
 
 export function hostname(url: string | undefined): string {
@@ -145,7 +161,16 @@ export function searchableText(item: VaultItemData): string {
   const customText = item.customFields
     .filter((field) => !field.secret)
     .flatMap((field) => [field.label, field.value]);
-  return [item.title, def.label, ...item.tags, ...fieldText, ...customText, htmlToText(item.notes)]
+  const fileNames = item.attachments.map((file) => file.name);
+  return [
+    item.title,
+    def.label,
+    ...item.tags,
+    ...fieldText,
+    ...customText,
+    ...fileNames,
+    htmlToText(item.notes),
+  ]
     .join(" ")
     .toLowerCase();
 }
