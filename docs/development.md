@@ -105,7 +105,7 @@ src/
 docker/                      nginx template, startup config script
 supabase/
   config.toml                local stack config (OTP length/expiry, email templates)
-  migrations/                schema, RLS policies, allowed_emails, rekey_vault
+  migrations/                schema, RLS policies, allowed_emails, rekey_vault, vault-files bucket
   tests/                     pgTAP RLS tests
   templates/otp.html         email template showing the {{ .Token }} code
   seed.sql                   local allow-list

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   createKeyCheck,
+  decryptFile,
   decryptJson,
   deriveVaultKey,
+  encryptFile,
   encryptJson,
+  FileDecryptError,
   type KdfParams,
   randomBase64,
   unlockKey,
@@ -49,5 +52,35 @@ describe("crypto", () => {
     await expect(
       unlockKey("same", randomBase64(), FAST_KDF, keyCheck),
     ).rejects.toBeInstanceOf(WrongKeyError);
+  });
+});
+
+describe("file encryption", () => {
+  const id = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
+  const bytes = () => new TextEncoder().encode("top secret file contents").buffer;
+
+  it("round-trips with a fresh key per file", async () => {
+    const a = await encryptFile(bytes(), id);
+    const b = await encryptFile(bytes(), id);
+    expect(a.key).not.toBe(b.key);
+    expect(new TextDecoder().decode(a.blob)).not.toContain("top secret");
+
+    const plain = await decryptFile(a.key, a.blob.buffer, id);
+    expect(new TextDecoder().decode(plain)).toBe("top secret file contents");
+  });
+
+  it("fails with the wrong key, the wrong file id, or tampered bytes", async () => {
+    const { key, blob } = await encryptFile(bytes(), id);
+    const other = await encryptFile(bytes(), id);
+
+    await expect(decryptFile(other.key, blob.buffer, id)).rejects.toBeInstanceOf(FileDecryptError);
+    await expect(
+      decryptFile(key, blob.buffer, "00000000-0000-4000-8000-000000000000"),
+    ).rejects.toBeInstanceOf(FileDecryptError);
+
+    const tampered = blob.slice();
+    tampered[tampered.length - 1] ^= 1;
+    await expect(decryptFile(key, tampered.buffer, id)).rejects.toBeInstanceOf(FileDecryptError);
+    await expect(decryptFile(key, new ArrayBuffer(4), id)).rejects.toBeInstanceOf(FileDecryptError);
   });
 });

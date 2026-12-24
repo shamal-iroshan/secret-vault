@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AttachmentList } from "@/features/items/Attachments";
 import { FieldRow } from "@/features/items/FieldRow";
 import { RECORD_TYPES } from "@/features/items/recordTypes";
 import { useVault } from "@/features/vault/vault-context";
@@ -125,6 +126,10 @@ export function ItemDetail({ item, issues = [], onEdit, onBack, onDeleted }: Pro
           </div>
         )}
 
+        {item.type === "file" && item.attachments.length > 0 && (
+          <AttachmentList attachments={item.attachments} />
+        )}
+
         {(fields.length > 0 || customFields.length > 0) && (
           <div className="divide-y rounded-lg border">
             {fields.map((field) => (
@@ -153,6 +158,13 @@ export function ItemDetail({ item, issues = [], onEdit, onBack, onDeleted }: Pro
           <div className="rounded-lg border p-4">
             {item.type !== "note" && <p className="mb-2 text-xs text-muted-foreground">Notes</p>}
             <NoteView html={item.notes} />
+          </div>
+        )}
+
+        {item.type !== "file" && item.attachments.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">Attachments</p>
+            <AttachmentList attachments={item.attachments} />
           </div>
         )}
 
@@ -187,7 +199,10 @@ export function ItemDetail({ item, issues = [], onEdit, onBack, onDeleted }: Pro
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{item.title || "Untitled"}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the item. Export a backup first if you might need it.
+              This permanently removes the item
+              {item.attachments.length > 0 &&
+                ` and its ${item.attachments.length === 1 ? "attached file" : `${item.attachments.length} attached files`}`}
+              . Export a backup first if you might need it.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

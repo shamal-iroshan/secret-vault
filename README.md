@@ -6,10 +6,11 @@ ciphertext. You deploy your own copy, connected to your own Supabase project.
 
 - **Passwordless sign-in:** a 6-digit one-time code is emailed to you.
 - **Encryption key to unlock:** it never leaves your browser and is never stored.
-- **Logins, secure notes, API keys, servers/SSH keys and bank cards.** Any record can also have custom fields, tags and favorites.
+- **Logins, secure notes, API keys, servers/SSH keys, bank cards and files.** Any record can also have custom fields, file attachments, tags and favorites.
+- **Encrypted file storage:** files up to 25 MB, each encrypted with its own key in your browser before upload to a private Supabase Storage bucket.
 - **Copy to clipboard** with automatic clearing, show/hide secrets, open URLs.
 - **Password generator** and a **password health** report (weak, reused or old passwords).
-- **Encrypted backups** (export/import), **change encryption key**, **auto-lock**.
+- **Encrypted backups** (a full `.zip` with files, or items-only `.json`), **change encryption key**, **auto-lock**.
 - **Minimal light/dark UI** that works on desktop and mobile.
 - **One small Docker image** (non-root nginx, strict security headers).
 
@@ -19,7 +20,8 @@ ciphertext. You deploy your own copy, connected to your own Supabase project.
 ┌──────────── your browser ────────────┐            ┌──── Supabase (your project) ────┐
 │ email code ──► Supabase Auth          │            │ Auth: who you are               │
 │ encryption key ──► AES-256-GCM key    │──cipher──► │ Postgres: { iv, data } blobs    │
-│ (kept in memory only)                 │◄─cipher─── │ RLS: only your email            │
+│ (kept in memory only)                 │◄─cipher─── │ Storage: encrypted files        │
+│ files ──► own random key each         │            │ RLS: only your email            │
 └───────────────────────────────────────┘            └─────────────────────────────────┘
 ```
 

@@ -34,7 +34,7 @@ Go to **Project Settings → API** (on newer dashboards, **API Keys** and **Data
 
 ## 3. Create the database schema
 
-The migration in [`supabase/migrations/`](../supabase/migrations/) creates the `vaults` and `vault_items` tables, the RLS policies, the `allowed_emails` table, the `rekey_vault` function, and enables Realtime on `vault_items`. Apply it in **either** of these ways:
+The migrations in [`supabase/migrations/`](../supabase/migrations/) create the `vaults` and `vault_items` tables, the RLS policies, the `allowed_emails` table, the `rekey_vault` function, Realtime on `vault_items`, and the private `vault-files` Storage bucket (with its policies) for encrypted file attachments. Apply them in **either** of these ways:
 
 - **Supabase CLI** (needs Node.js):
   ```bash
@@ -42,7 +42,12 @@ The migration in [`supabase/migrations/`](../supabase/migrations/) creates the `
   npx supabase link --project-ref <your-project-ref>   # the "abcdefgh" in your URL
   npx supabase db push
   ```
-- **Dashboard:** open **SQL Editor**, paste the contents of the migration file, and click **Run**.
+- **Dashboard:** open **SQL Editor**, paste the contents of each migration file in order (oldest first), and click **Run** for each.
+
+> **Upgrading an existing vault?** Apply the newer migration
+> [`20261224000000_vault_files.sql`](../supabase/migrations/20261224000000_vault_files.sql)
+> the same way (`npx supabase db push`, or paste it into the SQL Editor). Until
+> it's applied, everything else works, but attaching files fails.
 
 ## 4. Email templates (OTP code)
 
