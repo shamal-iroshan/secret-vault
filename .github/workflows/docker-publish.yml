@@ -25,9 +25,11 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Pinned: "latest" makes an unauthenticated GitHub API call that often
+      # fails with "rate limit exceeded". Bump deliberately.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.1
 
       - run: npm ci
       - run: npm run lint
